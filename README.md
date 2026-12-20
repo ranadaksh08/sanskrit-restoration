@@ -23,7 +23,8 @@ sanskrit-restoration/
 │   ├── masking.py      # random / sandhi-aware / word-boundary masking (15%)
 │   ├── damage.py       # hide 1-10 chars, save fixed test set
 │   ├── train.py        # training loop, checkpoints, W&B logging
-│   └── eval.py         # CER, Top-1/5/20, junction accuracy
+│   ├── eval.py         # CER, Top-1/5/20, junction accuracy
+│   └── vocab.py
 ├── configs/            # model sizes and run settings
 ├── notebooks/          # exploration and Kaggle runs
 ├── app/                # Gradio demo (week 4)

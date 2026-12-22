@@ -1,4 +1,8 @@
 import random
+import sys, os
+import json
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from data.prepare import find_junctions
 
 from vocab import MASK, SPECIAL_TOKENS
 
@@ -21,6 +25,38 @@ def random_mask(ids, vocab, rate=0.15, seed=None):
             # baaki 10%: waisa hi
     return inp, labels
 
+def sandhi_mask(token_ids, junctions, mask_id, vocab_size,
+                prob=0.15, sandhi_ratio=0.7, window=2):
+    n = len(token_ids)
+    num_mask = max(1, int(prob * n))
+
+    # jod ke aas-paas wali positions (candidates)
+    near = set()
+    for j in junctions:
+        for k in range(j - window, j + window + 1):
+            if 0 <= k < n:
+                near.add(k)
+    near = list(near)
+
+    # kitne sandhi se, kitne random se
+    num_sandhi = min(int(sandhi_ratio * num_mask), len(near))
+    chosen = set(random.sample(near, num_sandhi))
+
+    rest = [i for i in range(n) if i not in chosen]
+    chosen |= set(random.sample(rest, min(num_mask - num_sandhi, len(rest))))
+
+    masked = list(token_ids)
+    labels = [-100] * n          # -100 = loss mat lagao
+    for i in chosen:
+        labels[i] = token_ids[i]  # asli letter yaad rakho
+        r = random.random()
+        if r < 0.8:
+            masked[i] = mask_id                       # 80%: [MASK]
+        elif r < 0.9:
+            masked[i] = random.randrange(3, vocab_size)  # 10%: random letter
+        # 10%: waisa hi chhod do
+
+    return masked, labels
 
 if __name__ == "__main__":
     from vocab import load_vocab, encode, decode
@@ -32,3 +68,18 @@ if __name__ == "__main__":
     print("original:", text)
     print("masked  :", decode(inp, vocab).replace(MASK, "_"))
     print("hidden  :", sum(l != -100 for l in labels), "of", len(ids))
+
+
+    with open("data/processed/train.jsonl") as f:
+     sent = json.loads(f.readline())
+     text = sent["text"]
+    junctions = find_junctions(sent)  # jod ki positions
+    ids = [vocab[c] for c in sent["text"]]
+    print("length:", len(sent["text"]), len(ids))
+    print("junctions:", junctions)
+
+    masked, labels = sandhi_mask(ids, junctions,
+                                 mask_id=vocab["[MASK]"],
+                                 vocab_size=len(vocab))
+    masked_pos = [i for i, l in enumerate(labels) if l != -100]
+    print("masked positions:", masked_pos)

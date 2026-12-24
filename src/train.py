@@ -1,10 +1,12 @@
 import torch
 import random
+import json
+import sys
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from transformers import BertConfig, BertForMaskedLM, get_linear_schedule_with_warmup
 import wandb
-from masking import random_mask
+from masking import random_mask, clean_junctions, sandhi_mask
 from vocab import encode, load_texts, load_vocab
 
 
@@ -21,18 +23,29 @@ def build_model(vocab_size):
     )
     return BertForMaskedLM(config)     # khaali model, pretrained nahi
 
+def load_sents(path):                      # poora sentence, junctions ke liye
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
+
 class SanskritDataset(Dataset):
-    def __init__(self, texts, vocab, max_len=256):
-        self.texts = texts
+    def __init__(self, sents, vocab, masking="random", max_len=256):
+        self.sents = sents
         self.vocab = vocab
+        self.masking = masking             # "random" ya "sandhi"
         self.max_len = max_len
 
     def __len__(self):
-        return len(self.texts)             # total kitne sentences
+        return len(self.sents)
 
-    def __getitem__(self, i):              # i number wala sentence do
-        ids = encode(self.texts[i], self.vocab)[:self.max_len]
-        inp, labels = random_mask(ids, self.vocab)
+    def __getitem__(self, i):
+        sent = self.sents[i]
+        ids = encode(sent["text"], self.vocab)[:self.max_len]
+        if self.masking == "sandhi":
+            inp, labels = sandhi_mask(ids, clean_junctions(sent),
+                                      self.vocab["[MASK]"], len(self.vocab))
+        else:
+            inp, labels = random_mask(ids, self.vocab)
         return torch.tensor(inp), torch.tensor(labels)
 
 def collate(batch):
@@ -89,27 +102,29 @@ def evaluate(model, loader):
     return total / len(loader)          # average loss
 
 if __name__ == "__main__":
+    masking = sys.argv[1] if len(sys.argv) > 1 else "random"
+    assert masking in ("random", "sandhi")
+    name = "baseline" if masking == "random" else "sandhi"
+    print("masking:", masking)
+
     vocab = load_vocab("data/processed/vocab.json")
     model = build_model(len(vocab))
-    print("vocab size:", len(vocab))
-    print("parameters:", model.num_parameters())
-    texts = load_texts("data/processed/train_1M.jsonl")
-    data = SanskritDataset(texts, vocab)
-    inp, labels = data[0]
-    print("sentences:", len(data))
-    print("input :", inp[:20])
-    print("labels:", labels[:20])
-    loader = DataLoader(data, batch_size=32, shuffle=True, collate_fn=collate)
+    sents = load_sents("data/processed/train_1M.jsonl")
+    print("sentences:", len(sents))
+    loader = DataLoader(SanskritDataset(sents, vocab, masking), batch_size=32,
+                        shuffle=True, collate_fn=collate)
+
     max_steps = 20000
-    wandb.init(project="sanskrit-restoration", name="baseline-1M",
-               config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": "random"})
+    wandb.init(project="sanskrit-restoration", name=f"{name}-1M",
+               config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking})
     train(model, loader, max_steps=max_steps)
 
-    val_texts = load_texts("data/processed/val.jsonl")
-    val_texts = random.Random(42).sample(val_texts, 2000)   # har baar same 2000
-    val_loader = DataLoader(SanskritDataset(val_texts, vocab), batch_size=32, collate_fn=collate)
-    val_loss = evaluate(model, val_loader)
-    print("val loss:", round(val_loss, 3))
-    wandb.log({"val_loss": val_loss})
-    model.save_pretrained("checkpoints/baseline_1M")
+    val_sents = load_sents("data/processed/val.jsonl")
+    val_sents = random.Random(42).sample(val_sents, 2000)   # har baar same 2000
+    for m in ["random", "sandhi"]:                          # dono tarah ka test
+        val_loader = DataLoader(SanskritDataset(val_sents, vocab, m), batch_size=32, collate_fn=collate)
+        val_loss = evaluate(model, val_loader)
+        print("val loss", m, ":", round(val_loss, 3))
+        wandb.log({f"val_loss_{m}": val_loss})
+    model.save_pretrained(f"checkpoints/{name}_1M")
     wandb.finish()

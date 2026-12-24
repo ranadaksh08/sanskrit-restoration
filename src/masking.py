@@ -4,8 +4,15 @@ import json
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 from data.prepare import find_junctions
 
-from vocab import MASK, SPECIAL_TOKENS
+from vocab import MASK, SPECIAL_TOKENS, clean_text, encode
 
+def clean_junctions(sent):
+    result = []
+    for j in find_junctions(sent):
+        before = clean_text(sent["text"][:j + 1])   # junction tak ka clean text
+        if before:
+            result.append(len(before) - 1)          # uska aakhri letter
+    return result
 
 def random_mask(ids, vocab, rate=0.15, seed=None):
     rng = random.Random(seed)
@@ -70,16 +77,12 @@ if __name__ == "__main__":
     print("hidden  :", sum(l != -100 for l in labels), "of", len(ids))
 
 
-    with open("data/processed/train.jsonl") as f:
-     sent = json.loads(f.readline())
-     text = sent["text"]
-    junctions = find_junctions(sent)  # jod ki positions
-    ids = [vocab[c] for c in sent["text"]]
-    print("length:", len(sent["text"]), len(ids))
-    print("junctions:", junctions)
-
-    masked, labels = sandhi_mask(ids, junctions,
-                                 mask_id=vocab["[MASK]"],
-                                 vocab_size=len(vocab))
-    masked_pos = [i for i, l in enumerate(labels) if l != -100]
-    print("masked positions:", masked_pos)
+    total, shifted = 0, 0
+    with open("data/processed/train_1M.jsonl", encoding="utf-8") as f:
+        for line in f:
+            sent = json.loads(line)
+            old, new = find_junctions(sent), clean_junctions(sent)
+            total += len(old)
+            shifted += sum(a != b for a, b in zip(old, new))
+    print("total junctions:", total)
+    print("khiske hue:", shifted)

@@ -44,6 +44,10 @@ class SanskritDataset(Dataset):
         if self.masking == "sandhi":
             inp, labels = sandhi_mask(ids, clean_junctions(sent),
                                       self.vocab["[MASK]"], len(self.vocab))
+        elif self.masking == "sandhi40":       # 40% jod pe, 60% random
+            inp, labels = sandhi_mask(ids, clean_junctions(sent),
+                                      self.vocab["[MASK]"], len(self.vocab),
+                                      sandhi_ratio=0.4)
         elif self.masking == "boundary":
             inp, labels = boundary_mask(ids, boundary_positions(sent),
                                       self.vocab["[MASK]"], len(self.vocab))
@@ -106,7 +110,7 @@ def evaluate(model, loader):
 
 if __name__ == "__main__":
     masking = sys.argv[1] if len(sys.argv) > 1 else "random"
-    assert masking in ("random", "sandhi", "boundary")
+    assert masking in ("random", "sandhi", "sandhi40", "boundary")
     name = "baseline" if masking == "random" else masking
     print("masking:", masking)
 

@@ -56,7 +56,7 @@ if __name__ == "__main__":
     sents = random.Random(42).sample(sents, 2000)
     tests = make_tests(sents, vocab)
 
-    for name in ["baseline_1M", "sandhi_1M", "boundary_1M"]:
+    for name in ["baseline_1M", "sandhi_1M", "sandhi40_1M", "boundary_1M"]:
         model = BertForMaskedLM.from_pretrained(f"checkpoints/{name}").to(device)
         for test, items in tests.items():
             loss, acc, n = score(model, items)

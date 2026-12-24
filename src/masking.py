@@ -65,6 +65,18 @@ def sandhi_mask(token_ids, junctions, mask_id, vocab_size,
 
     return masked, labels
 
+def boundary_positions(sent, window=2):
+    text = clean_text(sent["text"])
+    jod = clean_junctions(sent)
+    spaces = [i for i, ch in enumerate(text) if ch == " "]
+    # jod ke paas wale spaces hatao, taaki dono ke ilaake alag rahen
+    return [s for s in spaces if all(abs(s - j) > 2 * window for j in jod)]
+
+
+def boundary_mask(token_ids, boundaries, mask_id, vocab_size):
+    # masking bilkul sandhi_mask jaisi, bas jagah alag
+    return sandhi_mask(token_ids, boundaries, mask_id, vocab_size)
+
 if __name__ == "__main__":
     from vocab import load_vocab, encode, decode
 

@@ -6,7 +6,7 @@ from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from transformers import BertConfig, BertForMaskedLM, get_linear_schedule_with_warmup
 import wandb
-from masking import random_mask, clean_junctions, sandhi_mask
+from masking import random_mask, clean_junctions, sandhi_mask, boundary_positions, boundary_mask
 from vocab import encode, load_texts, load_vocab
 
 
@@ -43,6 +43,9 @@ class SanskritDataset(Dataset):
         ids = encode(sent["text"], self.vocab)[:self.max_len]
         if self.masking == "sandhi":
             inp, labels = sandhi_mask(ids, clean_junctions(sent),
+                                      self.vocab["[MASK]"], len(self.vocab))
+        elif self.masking == "boundary":
+            inp, labels = boundary_mask(ids, boundary_positions(sent),
                                       self.vocab["[MASK]"], len(self.vocab))
         else:
             inp, labels = random_mask(ids, self.vocab)
@@ -103,8 +106,8 @@ def evaluate(model, loader):
 
 if __name__ == "__main__":
     masking = sys.argv[1] if len(sys.argv) > 1 else "random"
-    assert masking in ("random", "sandhi")
-    name = "baseline" if masking == "random" else "sandhi"
+    assert masking in ("random", "sandhi", "boundary")
+    name = "baseline" if masking == "random" else masking
     print("masking:", masking)
 
     vocab = load_vocab("data/processed/vocab.json")

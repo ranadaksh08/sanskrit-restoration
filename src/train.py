@@ -3,7 +3,7 @@ import random
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from transformers import BertConfig, BertForMaskedLM, get_linear_schedule_with_warmup
-
+import wandb
 from masking import random_mask
 from vocab import encode, load_texts, load_vocab
 
@@ -73,6 +73,7 @@ def train(model, loader, max_steps, lr=5e-4):
             step += 1
             if step % 100 == 0:
                 print("step", step, "loss", round(loss.item(), 3))
+                wandb.log({"train_loss": loss.item()}, step=step)
             if step >= max_steps:
                 break
 
@@ -99,9 +100,16 @@ if __name__ == "__main__":
     print("input :", inp[:20])
     print("labels:", labels[:20])
     loader = DataLoader(data, batch_size=32, shuffle=True, collate_fn=collate)
-    train(model, loader, max_steps=2000)
+    max_steps = 20000
+    wandb.init(project="sanskrit-restoration", name="baseline-1M",
+               config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": "random"})
+    train(model, loader, max_steps=max_steps)
+
     val_texts = load_texts("data/processed/val.jsonl")
     val_texts = random.Random(42).sample(val_texts, 2000)   # har baar same 2000
     val_loader = DataLoader(SanskritDataset(val_texts, vocab), batch_size=32, collate_fn=collate)
-    print("val loss:", round(evaluate(model, val_loader), 3))
-    model.save_pretrained("checkpoints/baseline_test")      # model save
+    val_loss = evaluate(model, val_loader)
+    print("val loss:", round(val_loss, 3))
+    wandb.log({"val_loss": val_loss})
+    model.save_pretrained("checkpoints/baseline_1M")
+    wandb.finish()

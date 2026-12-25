@@ -121,8 +121,9 @@ if __name__ == "__main__":
     loader = DataLoader(SanskritDataset(sents, vocab, masking), batch_size=32,
                         shuffle=True, collate_fn=collate)
 
-    max_steps = 20000
-    wandb.init(project="sanskrit-restoration", name=f"{name}-1M",
+    max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 20000
+    run_name = f"{name}_1M" if max_steps == 20000 else f"{name}_1M_{max_steps // 1000}k"
+    wandb.init(project="sanskrit-restoration", name=run_name,
                config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking})
     train(model, loader, max_steps=max_steps)
 
@@ -133,5 +134,5 @@ if __name__ == "__main__":
         val_loss = evaluate(model, val_loader)
         print("val loss", m, ":", round(val_loss, 3))
         wandb.log({f"val_loss_{m}": val_loss})
-    model.save_pretrained(f"checkpoints/{name}_1M")
+    model.save_pretrained(f"checkpoints/{run_name}")
     wandb.finish()

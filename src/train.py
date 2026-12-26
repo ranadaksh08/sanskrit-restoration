@@ -2,6 +2,7 @@ import torch
 import random
 import json
 import sys
+from elc_bert import ElcBert
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from transformers import BertConfig, BertForMaskedLM, get_linear_schedule_with_warmup
@@ -11,7 +12,7 @@ from vocab import encode, load_texts, load_vocab
 
 
 
-def build_model(vocab_size):
+def build_model(vocab_size, arch="bert"):
     config = BertConfig(
         vocab_size=vocab_size,         # kitne alag letters hain (40)
         hidden_size=256,               # har letter ke liye 256 numbers
@@ -21,6 +22,8 @@ def build_model(vocab_size):
         max_position_embeddings=256,   # max 256 letters ka sentence
         pad_token_id=0,                # [PAD] ka number
     )
+    if arch == "elc":
+        return ElcBert(config)
     return BertForMaskedLM(config)     # khaali model, pretrained nahi
 
 def load_sents(path):                      # poora sentence, junctions ke liye
@@ -112,10 +115,14 @@ if __name__ == "__main__":
     masking = sys.argv[1] if len(sys.argv) > 1 else "random"
     assert masking in ("random", "sandhi", "sandhi40", "boundary")
     name = "baseline" if masking == "random" else masking
-    print("masking:", masking)
+    arch = sys.argv[3] if len(sys.argv) > 3 else "bert"
+    assert arch in ("bert", "elc")
+    if arch == "elc":
+        name = "elc_" + name
+    print("masking:", masking, "arch:", arch)
 
     vocab = load_vocab("data/processed/vocab.json")
-    model = build_model(len(vocab))
+    model = build_model(len(vocab), arch)
     sents = load_sents("data/processed/train_1M.jsonl")
     print("sentences:", len(sents))
     loader = DataLoader(SanskritDataset(sents, vocab, masking), batch_size=32,
@@ -124,7 +131,7 @@ if __name__ == "__main__":
     max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 20000
     run_name = f"{name}_1M" if max_steps == 20000 else f"{name}_1M_{max_steps // 1000}k"
     wandb.init(project="sanskrit-restoration", name=run_name,
-               config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking})
+            config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking, "arch": arch})
     train(model, loader, max_steps=max_steps)
 
     val_sents = load_sents("data/processed/val.jsonl")

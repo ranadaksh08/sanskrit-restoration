@@ -2,7 +2,7 @@ import random
 import torch
 import torch.nn.functional as F
 from transformers import BertForMaskedLM
-
+from elc_bert import ElcBert
 from masking import clean_junctions, random_mask, sandhi_mask
 from train import collate, load_sents
 from vocab import MASK, encode, load_vocab
@@ -56,8 +56,9 @@ if __name__ == "__main__":
     sents = random.Random(42).sample(sents, 2000)
     tests = make_tests(sents, vocab)
 
-    for name in ["baseline_1M", "sandhi_1M", "sandhi40_1M", "boundary_1M"]:
-        model = BertForMaskedLM.from_pretrained(f"checkpoints/{name}").to(device)
+    for name in ["elc_baseline_1M_100k", "elc_sandhi40_1M_100k"]:
+        Model = ElcBert if name.startswith("elc") else BertForMaskedLM
+        model = Model.from_pretrained(f"checkpoints/{name}").to(device).eval()
         for test, items in tests.items():
             loss, acc, n = score(model, items)
             print(f"{name:12s} {test:11s} loss {loss:.3f}  sahi {acc:.1f}%  letters {n}")

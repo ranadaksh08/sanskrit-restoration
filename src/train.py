@@ -120,7 +120,10 @@ if __name__ == "__main__":
     if arch == "elc":
         name = "elc_" + name
     print("masking:", masking, "arch:", arch)
-
+    seed = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    random.seed(seed)              # masking isse chalti hai
+    torch.manual_seed(seed)        # model ke shuruaati numbers aur data ka order
+    print("seed:", seed)
     vocab = load_vocab("data/processed/vocab.json")
     model = build_model(len(vocab), arch)
     sents = load_sents("data/processed/train_1M.jsonl")
@@ -130,8 +133,10 @@ if __name__ == "__main__":
 
     max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 20000
     run_name = f"{name}_1M" if max_steps == 20000 else f"{name}_1M_{max_steps // 1000}k"
+    if seed != 0:
+        run_name += f"_s{seed}"
     wandb.init(project="sanskrit-restoration", name=run_name,
-            config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking, "arch": arch})
+            config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking, "arch": arch, "masking": masking, "arch": arch, "seed": seed})
     train(model, loader, max_steps=max_steps)
 
     val_sents = load_sents("data/processed/val.jsonl")

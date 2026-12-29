@@ -77,6 +77,37 @@ def boundary_mask(token_ids, boundaries, mask_id, vocab_size):
     # masking bilkul sandhi_mask jaisi, bas jagah alag
     return sandhi_mask(token_ids, boundaries, mask_id, vocab_size)
 
+def chunk_mask(token_ids, junctions, mask_id, vocab_size,
+               prob=0.15, sandhi_ratio=0.0, max_gap=10):
+    n = len(token_ids)
+    masked = list(token_ids)
+    labels = [-100] * n                    # -100 = loss mat lagao
+    junctions = [j for j in junctions if j < n]
+
+    # kitne tukde: average tukda 5.5 letters ka hai (1 se 10)
+    x = prob * n / ((1 + max_gap) / 2)
+    num_chunks = int(x) + (random.random() < x - int(x))
+
+    for _ in range(num_chunks):
+        length = min(random.randint(1, max_gap), n)
+        if junctions and random.random() < sandhi_ratio:
+            j = random.choice(junctions)   # tukda is jod ko chhuega
+            start = random.randint(j - length + 1, j + 1)
+        else:
+            start = random.randint(0, n - length)   # kahin bhi
+        start = max(0, min(start, n - length))      # sentence ke andar rakho
+
+        r = random.random()                # faisla poore tukde ka ek saath
+        for i in range(start, start + length):
+            labels[i] = token_ids[i]       # asli letter yaad rakho
+            if r < 0.8:
+                masked[i] = mask_id                          # 80%: [MASK]
+            elif r < 0.9:
+                masked[i] = random.randrange(3, vocab_size)  # 10%: random letter
+            else:
+                masked[i] = token_ids[i]                     # 10%: waisa hi
+    return masked, labels
+
 if __name__ == "__main__":
     from vocab import load_vocab, encode, decode
 

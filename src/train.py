@@ -7,7 +7,7 @@ from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from transformers import BertConfig, BertForMaskedLM, get_linear_schedule_with_warmup
 import wandb
-from masking import random_mask, clean_junctions, sandhi_mask, boundary_positions, boundary_mask
+from masking import random_mask, clean_junctions, sandhi_mask, boundary_positions, boundary_mask, chunk_mask
 from vocab import encode, load_texts, load_vocab
 
 
@@ -54,6 +54,11 @@ class SanskritDataset(Dataset):
         elif self.masking == "boundary":
             inp, labels = boundary_mask(ids, boundary_positions(sent),
                                       self.vocab["[MASK]"], len(self.vocab))
+        elif self.masking in ("chunk", "chunk40"):   # poora tukda chhupao
+            ratio = 0.4 if self.masking == "chunk40" else 0.0
+            inp, labels = chunk_mask(ids, clean_junctions(sent),
+                                     self.vocab["[MASK]"], len(self.vocab),
+                                     sandhi_ratio=ratio)
         else:
             inp, labels = random_mask(ids, self.vocab)
         return torch.tensor(inp), torch.tensor(labels)
@@ -113,7 +118,7 @@ def evaluate(model, loader):
 
 if __name__ == "__main__":
     masking = sys.argv[1] if len(sys.argv) > 1 else "random"
-    assert masking in ("random", "sandhi", "sandhi40", "boundary")
+    assert masking in ("random", "sandhi", "sandhi40", "boundary", "chunk", "chunk40")
     name = "baseline" if masking == "random" else masking
     arch = sys.argv[3] if len(sys.argv) > 3 else "bert"
     assert arch in ("bert", "elc")

@@ -44,20 +44,23 @@ class SanskritDataset(Dataset):
     def __getitem__(self, i):
         sent = self.sents[i]
         ids = encode(sent["text"], self.vocab)[:self.max_len]
-        if self.masking == "sandhi":
-            inp, labels = sandhi_mask(ids, clean_junctions(sent),
-                                      self.vocab["[MASK]"], len(self.vocab))
-        elif self.masking == "sandhi40":       # 40% jod pe, 60% random
-            inp, labels = sandhi_mask(ids, clean_junctions(sent),
-                                      self.vocab["[MASK]"], len(self.vocab),
+        masking = self.masking
+        if masking == "mix":                   # aadhe bikhre, aadhe tukde
+            masking = random.choice(["random", "chunk"])
+        elif masking == "mix40":               # wahi, par 40% jod pe
+            masking = random.choice(["sandhi40", "chunk40"])
+
+        mask_id, size = self.vocab["[MASK]"], len(self.vocab)
+        if masking == "sandhi":
+            inp, labels = sandhi_mask(ids, clean_junctions(sent), mask_id, size)
+        elif masking == "sandhi40":            # 40% jod pe, 60% random
+            inp, labels = sandhi_mask(ids, clean_junctions(sent), mask_id, size,
                                       sandhi_ratio=0.4)
-        elif self.masking == "boundary":
-            inp, labels = boundary_mask(ids, boundary_positions(sent),
-                                      self.vocab["[MASK]"], len(self.vocab))
-        elif self.masking in ("chunk", "chunk40"):   # poora tukda chhupao
-            ratio = 0.4 if self.masking == "chunk40" else 0.0
-            inp, labels = chunk_mask(ids, clean_junctions(sent),
-                                     self.vocab["[MASK]"], len(self.vocab),
+        elif masking == "boundary":
+            inp, labels = boundary_mask(ids, boundary_positions(sent), mask_id, size)
+        elif masking in ("chunk", "chunk40"):  # poora tukda chhupao
+            ratio = 0.4 if masking == "chunk40" else 0.0
+            inp, labels = chunk_mask(ids, clean_junctions(sent), mask_id, size,
                                      sandhi_ratio=ratio)
         else:
             inp, labels = random_mask(ids, self.vocab)
@@ -118,7 +121,7 @@ def evaluate(model, loader):
 
 if __name__ == "__main__":
     masking = sys.argv[1] if len(sys.argv) > 1 else "random"
-    assert masking in ("random", "sandhi", "sandhi40", "boundary", "chunk", "chunk40")
+    assert masking in ("random", "sandhi", "sandhi40", "boundary", "chunk", "chunk40", "mix", "mix40")
     name = "baseline" if masking == "random" else masking
     arch = sys.argv[3] if len(sys.argv) > 3 else "bert"
     assert arch in ("bert", "elc")

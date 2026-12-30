@@ -56,7 +56,7 @@ if __name__ == "__main__":
     sents = random.Random(42).sample(sents, 2000)
     tests = make_tests(sents, vocab)
 
-    for name in ["elc_baseline_1M_100k", "elc_sandhi40_1M_100k"]:
+    for name in ["chunk_1M_100k", "chunk40_1M_100k"]:
         Model = ElcBert if name.startswith("elc") else BertForMaskedLM
         model = Model.from_pretrained(f"checkpoints/{name}").to(device).eval()
         for test, items in tests.items():

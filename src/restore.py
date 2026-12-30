@@ -58,15 +58,17 @@ if __name__ == "__main__":
     with open("data/processed/val_gaps.jsonl", encoding="utf-8") as f:
         gaps = [json.loads(line) for line in f]
 
-    for name in ["elc_baseline_1M_100k", "elc_sandhi40_1M_100k"]:
+    for name in ["baseline_1M_100k_s1", "chunk_1M_100k"]:
         Model = ElcBert if name.startswith("elc") else BertForMaskedLM
         model = Model.from_pretrained(f"checkpoints/{name}").to(device).eval()
-        groups = {"sab": [], "jod": [], "baaki": []}
+        groups = {"sab": [], "jod": [], "baaki": [], "1-3": [], "4-6": [], "7-10": []}
         for i, g in enumerate(gaps):
             guesses = beam_search(model, g["text"], g["start"], g["length"], vocab)
             result = (guesses, g["answer"])
             groups["sab"].append(result)
             groups["jod" if g["near_jod"] else "baaki"].append(result)
+            n = g["length"]
+            groups["1-3" if n <= 3 else "4-6" if n <= 6 else "7-10"].append(result)            
             if i < 3:
                 print("  jawab:", g["answer"], "| guesses:", guesses[:5])
             if (i + 1) % 500 == 0:

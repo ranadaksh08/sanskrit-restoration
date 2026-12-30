@@ -58,7 +58,7 @@ if __name__ == "__main__":
     with open("data/processed/val_gaps.jsonl", encoding="utf-8") as f:
         gaps = [json.loads(line) for line in f]
 
-    for name in ["mix40_1M_100k_s1", "mix40_1M_100k_s2"]:
+    for name in ["baseline_1M_250k", "sandhi40_1M_250k", "mix_1M_250k", "mix40_1M_250k"]:
         Model = ElcBert if name.startswith("elc") else BertForMaskedLM
         model = Model.from_pretrained(f"checkpoints/{name}").to(device).eval()
         groups = {"sab": [], "jod": [], "baaki": [], "1-3": [], "4-6": [], "7-10": []}

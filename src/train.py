@@ -12,11 +12,11 @@ from vocab import encode, load_texts, load_vocab
 
 
 
-def build_model(vocab_size, arch="bert"):
+def build_model(vocab_size, arch="bert", layers=4):
     config = BertConfig(
         vocab_size=vocab_size,         # kitne alag letters hain (40)
         hidden_size=256,               # har letter ke liye 256 numbers
-        num_hidden_layers=4,           # 4 layers
+        num_hidden_layers=layers,      # 4 ya 8 layers
         num_attention_heads=4,         # har layer 4 tarah se sentence dekhti hai
         intermediate_size=1024,        # layer ke andar ka bada hissa
         max_position_embeddings=256,   # max 256 letters ka sentence
@@ -134,8 +134,10 @@ if __name__ == "__main__":
     print("seed:", seed)
     size = sys.argv[5] if len(sys.argv) > 5 else "1M"
     print("size:", size)
+    layers = int(sys.argv[6]) if len(sys.argv) > 6 else 4      # NEW
     vocab = load_vocab("data/processed/vocab.json")
-    model = build_model(len(vocab), arch)
+    model = build_model(len(vocab), arch, layers)              # CHANGED
+    print("layers:", layers, "parameters:", model.num_parameters())   # NEW
     sents = load_sents(f"data/processed/train_{size}.jsonl")
     print("sentences:", len(sents))
     loader = DataLoader(SanskritDataset(sents, vocab, masking), batch_size=32,
@@ -145,8 +147,10 @@ if __name__ == "__main__":
     run_name = f"{name}_{size}" if max_steps == 20000 else f"{name}_{size}_{max_steps // 1000}k"
     if seed != 0:
         run_name += f"_s{seed}"
+    if layers != 4:                                            # NEW
+        run_name += f"_L{layers}"                              # NEW
     wandb.init(project="sanskrit-restoration", name=run_name,
-            config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking, "arch": arch, "seed": seed})
+            config={"max_steps": max_steps, "batch_size": 32, "lr": 5e-4, "masking": masking, "arch": arch, "seed": seed, "layers": layers})
     train(model, loader, max_steps=max_steps)
 
     val_sents = load_sents("data/processed/val.jsonl")
